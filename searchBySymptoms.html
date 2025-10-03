@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Search by Symptoms - VitalHerbs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-success">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="dashboard.html">🌿 VitalHerbs</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="searchByPlant.html">Search Plant</a></li>
+          <li class="nav-item"><a class="nav-link active" href="searchBySymptoms.html">Search Symptoms</a></li>
+          <li class="nav-item"><a class="nav-link" href="games.html">Games</a></li>
+          <li class="nav-item"><a class="nav-link" href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-8">
+        <div class="card shadow p-4">
+          <h3 class="mb-4 text-success">💊 Search Remedies by Symptom</h3>
+          <div class="input-group mb-3">
+            <input id="symptomName" class="form-control" placeholder="Enter a symptom e.g. Fever, Cough" />
+            <button id="searchBtn" class="btn btn-success">Search</button>
+          </div>
+          <div id="result"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const API = "http://localhost:5000/api";
+
+    document.getElementById("searchBtn").addEventListener("click", async () => {
+      const q = document.getElementById("symptomName").value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`${API}/symptoms/${encodeURIComponent(q)}`);
+        const remedies = await res.json();
+        const target = document.getElementById("result");
+
+        if (!remedies || remedies.length === 0) {
+          target.innerHTML = '<div class="alert alert-warning">No remedies found for this symptom.</div>';
+        } else {
+          target.innerHTML = remedies.map(r => `
+            <div class="card my-3 shadow-sm">
+              <div class="card-body">
+                <h5 class="card-title">🌱 ${r.plantName}</h5>
+                <p class="card-text"><strong>Symptom:</strong> ${r.symptom}</p>
+                <p class="card-text"><strong>Remedy:</strong> ${r.remedy}</p>
+              </div>
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        console.error(err);
+        document.getElementById("result").innerHTML = '<div class="alert alert-danger">Error fetching remedies.</div>';
+      }
+    });
+  </script>
+</body>
+</html>

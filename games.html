@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plant Collector Game - VitalHerbs</title>
+  <style>
+    body { margin:0; font-family:Arial,sans-serif; display:flex; justify-content:center; align-items:center; height:100vh; background:#c7f0db; }
+    .game-container { position: relative; text-align:center; }
+    canvas { display:block; border:2px solid #000; background:#a3d9a5; }
+    #info { position:absolute; top:10px; left:10px; color:#fff; font-size:20px; background:rgba(0,0,0,0.6); padding:5px 10px; border-radius:5px; }
+    #startButton,#pauseButton,#resumeButton,#stopButton { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); padding:10px 20px; font-size:18px; cursor:pointer; border:none; border-radius:5px; color:#fff; }
+    #startButton { background:#28a745; }
+    #pauseButton { background:#ffc107; display:none; }
+    #resumeButton { background:#17a2b8; display:none; }
+    #stopButton { background:#dc3545; display:none; }
+    #factBox { display:none; position:absolute; bottom:70px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.8); color:white; padding:10px 20px; border-radius:5px; font-size:16px; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div id="info">
+      Score: <span id="score">0</span> | Time: <span id="time">60</span>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+    <button id="startButton">Start Game</button>
+    <button id="pauseButton">Pause</button>
+    <button id="resumeButton">Resume</button>
+    <button id="stopButton">Stop Collecting Weeds</button>
+    <div id="factBox"></div>
+  </div>
+
+  <script>
+    const API = "http://localhost:5000/api";
+    const token = localStorage.getItem("vhgToken");
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const startButton = document.getElementById("startButton");
+    const pauseButton = document.getElementById("pauseButton");
+    const resumeButton = document.getElementById("resumeButton");
+    const stopButton = document.getElementById("stopButton");
+    const scoreDisplay = document.getElementById("score");
+    const timeDisplay = document.getElementById("time");
+    const factBox = document.getElementById("factBox");
+
+    canvas.width = 1400;
+    canvas.height = 600;
+
+    let score = 0;
+    let timeRemaining = 60;
+    let gameRunning = false;
+    let gamePaused = false;
+    let collectingWeeds = true;
+
+    const plantEmoji = "🌿";
+    const weedEmoji = "🌵";
+    const plantFacts = [
+      "Tulsi: Boosts immunity and reduces stress.",
+      "Aloe Vera: Soothes skin and aids digestion.",
+      "Neem: Purifies blood and treats skin conditions.",
+      "Mint: Helps digestion and cools the body.",
+      "Ginger: Relieves nausea and fights colds.",
+      "Lavender: Relieves anxiety and improves sleep.",
+      "Eucalyptus: Clears respiratory pathways and soothes coughs.",
+      "Chamomile: Calms nerves and aids sleep.",
+      "Rosemary: Enhances memory and supports brain health.",
+      "Peppermint: Relieves headaches and improves digestion."
+    ];
+
+    const collector = { x: canvas.width/2-50, y: canvas.height-70, width:50, height:50, speed:15, emoji:"🧑‍🌾" };
+    const items = [];
+
+    function generateItem(isPlant) {
+      return {
+        x: Math.random()*(canvas.width-50),
+        y:0,
+        width:50,
+        height:50,
+        emoji:isPlant?plantEmoji:weedEmoji,
+        speed:Math.random()*3+2,
+        type:isPlant?"plant":"weed",
+        fact:isPlant?plantFacts[Math.floor(Math.random()*plantFacts.length)]:null
+      };
+    }
+
+    function drawBackground() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+    function drawCollector() { ctx.font="40px Arial"; ctx.textAlign="center"; ctx.fillText(collector.emoji, collector.x+collector.width/2, collector.y+collector.height); }
+    function drawItems() { ctx.font="40px Arial"; ctx.textAlign="center"; items.forEach(i=>ctx.fillText(i.emoji,i.x+i.width/2,i.y+i.height)); }
+
+    function updateItems() {
+      items.forEach((item,index)=>{
+        item.y+=item.speed;
+        if(item.y+item.height>collector.y && item.x<collector.x+collector.width && item.x+item.width>collector.x){
+          if(item.type==="plant"){ score+=10; scoreDisplay.textContent=score; showFact(item.fact); }
+          else if(collectingWeeds){ score-=5; scoreDisplay.textContent=score; }
+          items.splice(index,1);
+        }
+        if(item.y>canvas.height) items.splice(index,1);
+      });
+    }
+
+    function showFact(fact){
+      factBox.textContent=fact; factBox.style.display="block";
+      setTimeout(()=>factBox.style.display="none",3000);
+    }
+
+    function gameOver(){
+      gameRunning=false;
+      alert(`Game Over! Your final score is ${score}`);
+      saveScore();
+      resetGame();
+    }
+
+    function resetGame(){
+      score=0; timeRemaining=60;
+      scoreDisplay.textContent=score; timeDisplay.textContent=timeRemaining;
+      items.length=0;
+      startButton.style.display="block";
+      pauseButton.style.display="none"; resumeButton.style.display="none"; stopButton.style.display="none";
+    }
+
+    function gameLoop(){
+      if(!gameRunning||gamePaused) return;
+      drawBackground(); drawCollector();
+      if(Math.random()<0.05) items.push(generateItem(Math.random()<0.8));
+      drawItems(); updateItems();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function startGame(){ resetGame(); gameRunning=true; gamePaused=false; collectingWeeds=true;
+      startButton.style.display="none"; pauseButton.style.display="block"; stopButton.style.display="block";
+      startTimer(); gameLoop();
+    }
+
+    function togglePause(){ gamePaused=!gamePaused; pauseButton.style.display=gamePaused?"none":"block"; resumeButton.style.display=gamePaused?"block":"none"; if(!gamePaused) gameLoop(); }
+
+    function startTimer(){
+      const timer=setInterval(()=>{
+        if(!gameRunning) clearInterval(timer);
+        else if(!gamePaused){ timeRemaining--; timeDisplay.textContent=timeRemaining; if(timeRemaining<=0){ clearInterval(timer); gameOver(); } }
+      },1000);
+    }
+
+    function toggleStopWeeds(){ collectingWeeds=!collectingWeeds; stopButton.style.background=collectingWeeds?"#dc3545":"#28a745"; stopButton.textContent=collectingWeeds?"Stop Collecting Weeds":"Resume Collecting Weeds"; }
+
+    async function saveScore(){
+      if(!token) return;
+      try{
+        await fetch(`${API}/games/score`,{
+          method:"POST",
+          headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${token}` },
+          body:JSON.stringify({ gameType:"collector", score })
+        });
+      }catch(err){ console.error("Error saving score",err); }
+    }
+
+    window.addEventListener("keydown",e=>{
+      if(e.key==="ArrowLeft" && collector.x>0) collector.x-=collector.speed;
+      if(e.key==="ArrowRight" && collector.x+collector.width<canvas.width) collector.x+=collector.speed;
+    });
+
+    startButton.addEventListener("click",startGame);
+    pauseButton.addEventListener("click",togglePause);
+    resumeButton.addEventListener("click",togglePause);
+    stopButton.addEventListener("click",toggleStopWeeds);
+  </script>
+</body>
+</html>
